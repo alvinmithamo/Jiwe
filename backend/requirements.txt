@@ -3,6 +3,8 @@ django-environ>=0.12,<1
 djangorestframework>=3.16,<4
 dj-database-url>=3.0,<4
 psycopg[binary]>=3.2,<4
+cryptography>=44,<47
+sentry-sdk[django]>=2,<3
 
 pytest>=8.4,<9
 pytest-django>=4.11,<5

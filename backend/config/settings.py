@@ -28,6 +28,24 @@ env.read_env(BASE_DIR / ".env")
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 DEBUG = os.getenv("DJANGO_DEBUG", "true").lower() in {"1", "true", "yes", "on"}
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SENTRY_DSN = os.getenv("SENTRY_DSN", "")
+SENTRY_ENVIRONMENT = os.getenv(
+    "SENTRY_ENVIRONMENT",
+    "development" if DEBUG else "production",
+)
+
+if SENTRY_DSN:
+    import sentry_sdk
+    from sentry_sdk.integrations.django import DjangoIntegration
+
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        integrations=[DjangoIntegration()],
+        environment=SENTRY_ENVIRONMENT,
+        send_default_pii=False,
+    )
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
 if not SECRET_KEY:
@@ -57,7 +75,81 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+    'accounts.apps.AccountsConfig',
+    'producers.apps.ProducersConfig',
+    'catalog.apps.CatalogConfig',
+    'orders.apps.OrdersConfig',
+    'payments.apps.PaymentsConfig',
+    'ledger.apps.LedgerConfig',
+    'payouts.apps.PayoutsConfig',
+    'access.apps.AccessConfig',
+    'playback.apps.PlaybackConfig',
 ]
+
+AUTH_USER_MODEL = 'accounts.User'
+
+SENDCHAMP_API_KEY = os.getenv("SENDCHAMP_API_KEY", "")
+SENDCHAMP_SENDER_NAME = os.getenv("SENDCHAMP_SENDER_NAME", "Sendchamp")
+SENDCHAMP_SMS_ROUTE = os.getenv("SENDCHAMP_SMS_ROUTE", "")
+DJANGO_PAYMENT_BACKEND = os.getenv("DJANGO_PAYMENT_BACKEND", "")
+PRODUCER_REVENUE_BPS = int(os.getenv("PRODUCER_REVENUE_BPS", "8500"))
+ORDER_PAYMENT_TIMEOUT_SECONDS = int(
+    os.getenv("ORDER_PAYMENT_TIMEOUT_SECONDS", "600")
+)
+ACCESS_LINK_ENCRYPTION_KEY = os.getenv("ACCESS_LINK_ENCRYPTION_KEY", "")
+OTP_SMS_BACKEND = os.getenv(
+    "DJANGO_OTP_SMS_BACKEND",
+    "accounts.providers.sendchamp.SendChampSMSBackend",
+)
+
+if not 0 <= PRODUCER_REVENUE_BPS <= 10000:
+    raise ImproperlyConfigured(
+        "PRODUCER_REVENUE_BPS must be between 0 and 10000."
+    )
+if ORDER_PAYMENT_TIMEOUT_SECONDS <= 0:
+    raise ImproperlyConfigured(
+        "ORDER_PAYMENT_TIMEOUT_SECONDS must be greater than zero."
+    )
+
+OTP_CODE_TTL_SECONDS = 300
+OTP_MAX_ATTEMPTS = 5
+OTP_REQUEST_WINDOW_SECONDS = 900
+OTP_RESEND_COOLDOWN_SECONDS = 60
+OTP_PHONE_REQUEST_LIMIT = 3
+OTP_IP_REQUEST_LIMIT = 10
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.SessionAuthentication",
+    ],
+}
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "json": {
+            "()": "config.logging.JsonFormatter",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "json",
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": os.getenv("DJANGO_LOG_LEVEL", "INFO"),
+    },
+    "loggers": {
+        "django": {
+            "handlers": ["console"],
+            "level": os.getenv("DJANGO_LOG_LEVEL", "INFO"),
+            "propagate": False,
+        },
+    },
+}
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',

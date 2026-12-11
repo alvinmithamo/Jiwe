@@ -1,0 +1,60 @@
+name: Backend
+
+on:
+  push:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: jiwe
+          POSTGRES_USER: jiwe
+          POSTGRES_PASSWORD: jiwe
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U jiwe -d jiwe"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DJANGO_SECRET_KEY: ci-only-not-a-secret
+      DJANGO_DEBUG: "false"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      DATABASE_URL: postgresql://jiwe:jiwe@127.0.0.1:5432/jiwe
+      DJANGO_OTP_SMS_BACKEND: accounts.sms.ConsoleSMSBackend
+      SENDCHAMP_API_KEY: ""
+      SENDCHAMP_SMS_ROUTE: ""
+      SENTRY_DSN: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Check Django configuration
+        run: python manage.py check
+      - name: Check migrations
+        run: python manage.py makemigrations --check --dry-run
+      - name: Run backend tests on PostgreSQL
+        run: python manage.py test

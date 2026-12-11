@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: jiwe
+      POSTGRES_USER: jiwe
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jiwe-local-only}
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - jiwe_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jiwe -d jiwe"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  jiwe_postgres_data:
